@@ -1,0 +1,70 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>PARCIL AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b1030;color:#eef1ff;font:14px/1.6 Sora,sans-serif}
+.orb{position:fixed;width:75vw;height:75vw;border-radius:50%;filter:blur(60px);z-index:-1;animation:f 12s ease-in-out infinite alternate}
+.a{background:#2f5bff;top:-20vw;left:-25vw}.b{background:#f2b530;bottom:-25vw;right:-30vw;opacity:.5;animation-delay:-6s}
+@keyframes f{to{transform:translate(20vw,15vh) scale(1.2)}}
+.g{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:20px;padding:14px;overflow-wrap:anywhere}
+main{max-width:700px;margin:auto;padding:12px 12px 90px;display:flex;flex-direction:column;gap:12px}
+nav,footer{position:sticky;display:flex;gap:6px;z-index:2;padding:8px}nav{top:8px}nav b{flex:1;align-self:center}footer{bottom:8px}
+.m{white-space:pre-wrap;max-width:88%;transition:filter .45s,opacity .45s}.u{align-self:flex-end;background:rgba(47,91,255,.4)}.off{filter:blur(9px);opacity:.3}
+input,textarea,button{font:inherit;color:inherit;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);padding:8px 12px;min-width:0}
+input,textarea{width:100%;margin:4px 0}textarea{flex:1;resize:none}button{background:#2f5bff;cursor:pointer;margin:2px}
+.col{display:flex;flex-direction:column;gap:12px}
+.login{min-height:calc(100vh - 24px);min-height:calc(100dvh - 24px);display:grid;place-items:center}
+.login .g{width:100%;max-width:360px;padding:28px 22px;text-align:center}.login h2{margin:0 0 14px}.login button{width:100%;margin:6px 0 0;padding:11px}
+main{width:100%;padding-bottom:calc(20px + env(safe-area-inset-bottom))}input,textarea{font-size:16px}
+nav{flex-wrap:wrap;top:calc(8px + env(safe-area-inset-top))}footer{bottom:calc(8px + env(safe-area-inset-bottom));align-items:center}
+.chatpad{min-height:calc(100dvh - 170px)}
+@media(min-width:800px){main{max-width:860px;font-size:15px}.users{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+@media(max-width:360px){body{font-size:13px}nav b{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div class="orb a"></div><div class="orb b"></div><main id="app"></main>
+<script>
+const app=document.getElementById('app');let S='',me,hist=[],msgs=[];
+try{S=localStorage.s||''}catch(e){}
+const save=v=>{S=v;try{localStorage.s=v}catch(e){}};
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+const btn=(t,f)=>el('button',{textContent:t,onclick:async()=>{try{await f()}catch(e){alert(e.message)}}});
+const inp=(placeholder,type='text')=>el('input',{placeholder,type});
+const card=(...k)=>el('div',{className:'g'},...k);
+async function api(a,data){const r=await fetch('/api',{method:'POST',body:JSON.stringify({a,s:S,...data})});const d=await r.json();
+if(d.error){if(r.status==401&&a!='login'){save('');login()}throw Error(d.error)}return d}
+function login(){const u=inp('Username'),p=inp('Password','password');
+const go=a=>async()=>{const d=await api(a,{user:u.value,pass:p.value});save(d.s);hist=[];msgs=[];await start()};
+app.replaceChildren(el('div',{className:'login'},card(el('h2',{textContent:'PARCIL AI'}),u,p,btn('Masuk',go('login')),btn('Daftar',go('register')))))}
+function nav(){return el('nav',{className:'g'},el('b',{textContent:'PARCIL AI'}),btn('Chat',chat),btn(me.admin?'Panel':'Akun',me.admin?panel:account),
+btn('Keluar',async()=>{await api('logout');save('');login()}))}
+const io=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle('off',!e.isIntersecting)),{rootMargin:'-60px 0px -70px 0px'});
+function chat(){const list=el('div',{className:'col chatpad'}),i=el('textarea',{rows:1,placeholder:'Tulis pesan'});
+if(me.admin){app.replaceChildren(nav(),card('Admin hanya untuk mengatur. Untuk chat, masuk dengan akun biasa.'));return}
+const add=(t,u)=>{const d=el('div',{className:'g m'+(u?' u':''),textContent:t});list.append(d);io.observe(d);return d};
+msgs.forEach(m=>add(m[0],m[1]));
+const send=btn('Kirim',async()=>{const x=i.value.trim();if(!x)return;i.value='';send.disabled=true;add(x,1);const w=add('Sedang mengetik…');scrollTo(0,1e9);
+try{const d=await api('chat',{prompt:x,history:hist.slice(-6)});w.textContent=d.reply;msgs.push([x,1],[d.reply]);hist.push('User: '+x,'AI: '+d.reply.slice(0,800))}
+catch(e){w.textContent=e.message}send.disabled=false});
+app.replaceChildren(nav(),list,el('footer',{className:'g'},i,send))}
+async function account(){me=await api('me');const code=inp('Kode redeem'),to=inp('Username tujuan'),n=inp('Jumlah token','number');
+app.replaceChildren(nav(),card(el('h3',{textContent:me.name}),el('div',{textContent:'Jatah hari ini: '+me.used+' / '+me.limit}),el('div',{textContent:'Token bonus: '+me.bonus}),el('div',{textContent:'Total pesan: '+me.total})),
+card('Redeem kode',code,btn('Redeem',async()=>{alert((await api('redeem',{code:code.value})).msg);await account()})),
+card('Kirim token bonus',to,n,btn('Kirim',async()=>{alert((await api('gift',{to:to.value,amount:n.value})).msg);await account()})))}
+async function panel(){const d=await api('users'),c=await api('codes');
+const def=inp('Limit default per hari','number'),amt=inp('Token per kode','number'),max=inp('Berapa orang bisa pakai','number');def.value=d.def;
+const run=async(a,x)=>{const r=await api(a,x);if(r.msg)alert(r.msg);await panel()};
+const ask=(q,f)=>async()=>{const v=prompt(q);if(v!==null&&v!=='')await f(v)};
+app.replaceChildren(nav(),
+card('Limit default',def,btn('Simpan',()=>run('default',{amount:def.value}))),
+card('Buat kode redeem',amt,max,btn('Buat kode',()=>run('newcode',{amount:amt.value,max:max.value})),
+...c.codes.map(k=>el('div',{},k.code+' | '+k.n+' token | dipakai '+k.used+'/'+k.max+' ',btn('Hapus',()=>run('delcode',{code:k.code}))))),
+el('b',{textContent:'Pemakaian '+d.users.length+' pengguna'}),
+el('div',{className:'col users'},...d.users.map(u=>card(el('b',{textContent:u.name+(u.ban?' (diblokir)':'')}),
+el('div',{textContent:'Hari ini '+u.used+'/'+u.limit+', bonus '+u.bonus+', total '+u.total}),el('div',{textContent:'Terakhir: '+u.last}),
+btn('Gift',ask('Jumlah token?',v=>run('gift',{to:u.name,amount:v}))),
+btn('Limit',ask('Limit per hari?',v=>run('setlimit',{user:u.name,amount:v}))),
+btn(u.ban?'Buka blokir':'Blokir',()=>run('ban',{user:u.name,ban:!u.ban})),
+btn('Hapus',async()=>{if(confirm('Hapus '+u.name+'?'))await run('delete',{user:u.name})})))))}
+async function start(){if(!S)return login();try{me=await api('me');me.admin?await panel():chat()}catch(e){save('');login()}}
+start();
+</script></body></html>
